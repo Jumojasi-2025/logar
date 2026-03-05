@@ -1,0 +1,46 @@
+version: '3.8'
+services:
+  db:
+    image: postgres:15-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: logar
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - 5432:5432
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - 6379:6379
+
+  backend:
+    build: ./backend
+    command: pnpm dev
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    ports:
+      - 4000:4000
+    env_file: .env
+    depends_on:
+      - db
+      - redis
+
+  frontend:
+    build: ./frontend
+    command: pnpm dev --host
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - 3000:5173
+    env_file: .env
+    depends_on:
+      - backend
+
+volumes:
+  db-data:

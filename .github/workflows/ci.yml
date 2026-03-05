@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, '**' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    name: lint → unit → integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: logar
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+
+      - name: Install pnpm
+        run: npm i -g pnpm
+
+      - name: Install workspace dependencies
+        run: pnpm -w install --frozen-lockfile
+
+      - name: Run linters (root + packages)
+        run: pnpm -w lint
+
+      - name: Run backend unit tests
+        working-directory: backend
+        env:
+          NODE_ENV: test
+          JWT_ACCESS_TOKEN_SECRET: test
+          JWT_REFRESH_TOKEN_SECRET: test
+        run: pnpm test -- --reporter=dot
+
+      - name: Run backend integration tests (SQLite ephemeral)
+        working-directory: backend
+        env:
+          NODE_ENV: test
+          JWT_ACCESS_TOKEN_SECRET: test
+          JWT_REFRESH_TOKEN_SECRET: test
+          DATABASE_URL: "file:./test.db"
+        run: |
+          # ensure prisma CLI is available
+          pnpm prisma:dbpush:test
+          pnpm prisma:seed
+          pnpm test:integration --reporter=dot
+
+      - name: (optional) Run smoke against dockerized services
+        if: github.event_name == 'push'
+        run: |
+          echo "Skip smoke in PR runs; run locally with docker compose up --build"

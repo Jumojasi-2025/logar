@@ -1,0 +1,14 @@
+# node
+node_modules/
+dist/
+.env
+.env.local
+*.db
+
+# prisma
+prisma/dev.db
+
+# logs
+npm-debug.log*
+pnpm-debug.log*
+"
